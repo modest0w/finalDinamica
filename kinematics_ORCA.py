@@ -1,12 +1,3 @@
-# -*- coding: utf-8 -*-
-"""ORCA - manipulador RRPR. Cinemática própria e dinâmica inversa aproximada.
-
-Modelo DH com massas, centros de massa e inércias do CAD recebido, adaptados
-à geometria RRPR provisória. Não importa URDF nem meshes; não usa Swift.
-A Robotics Toolbox é usada somente para construir e visualizar o modelo DH
-em configurações individuais. A animação de trajetória é opcional, e usa
-as configurações calculadas pela nossa própria cinemática inversa.
-"""
 import math
 from pathlib import Path
 from functools import lru_cache
@@ -17,7 +8,6 @@ import sympy as sp
 PASTA_SCRIPT = Path(__file__).resolve().parent
 SAIDA = PASTA_SCRIPT / "resultados_ORCA"
 
-# Dimensões do MODELO DH, em metros (não são as dimensões finais do CAD).
 h_num, L_num, L4_num = 0.20, 0.50, 0.20
 Q_MIN = np.array([-np.pi/2, -np.pi/2, 0.0, -np.pi/2])
 Q_MAX = np.array([ np.pi/2,  np.pi/2, 0.15, np.pi/2])
@@ -32,7 +22,7 @@ MIN_PONTOS = 5
 MAX_PONTOS = 10001
 TEMPO_TOTAL = 5.0
 PSI = 0.0  # rad
-# True: opções 1 e 2 oferecem visualização individual do modelo DH no PyPlot.
+
 OFERECER_VISUALIZACAO = True
 
 # ==================== CINEMÁTICA DIRETA ====================
@@ -77,8 +67,7 @@ def inverse_kinematics(x, y, z, h, L, L4, psi):
         raise ValueError("Singularidade: x=y=0; theta1 não é determinado pela posição.")
     psi = normalizar_angulo(psi)
     yaw = math.atan2(y, x)
-    # O caso positivo é a solução usada na trajetória. O caso negativo usa
-    # a mesma inclinação psi no plano local associado ao novo theta1.
+
     for sinal in (1, -1):
         t1 = normalizar_angulo(yaw if sinal == 1 else yaw + math.pi)
         rp = sinal*r - L4*math.cos(psi)
@@ -186,8 +175,7 @@ def resumo_trajetoria(parametros):
 def gerar_juntas(P_inicial=P_INICIAL, P_final=P_FINAL, n=N_PONTOS,
                  t=TEMPO_TOTAL, psi=PSI):
     trajectory = cartesian_trajectory(P_inicial, P_final, n, t)
-    # Verifica também se a reta cruza o eixo z entre dois pontos amostrados.
-    # Nesse caso a orientação da base não é determinada por x,y.
+
     xy0 = np.asarray(P_inicial, dtype=float)[:2]
     delta = np.asarray(P_final, dtype=float)[:2] - xy0
     norma2 = delta @ delta
@@ -213,12 +201,8 @@ def imprimir_trajetoria(joints):
               f"{math.degrees(t2):10.3f} | {d:9.6f} | {math.degrees(t4):10.3f}")
 
 
-# ==================== MODELO DINÂMICO APROXIMADO ====================
-# Massas, COM e tensores no referencial de cada mesh do URDF Mont1.SLDASM.
-# Os COM transversais ~1e-15 m foram arredondados para zero. O corpo base_link
-# é assumido móvel na junta virtual de yaw. As orientações dos corpos são
-# adaptadas ao RRPR: Link2 +x, Link3 +z, Link4 -x ao longo dos respectivos elos.
-# Não há atrito, carga externa, motores, contato nem inércia da plataforma.
+# ==================== MODELO DINÂMICO APROXIMADO ==================== #
+
 MASSAS = (1.5671, 0.69488, 2.7303, 2.2339)
 COM = (np.array([0., 0., .041007]), np.array([.067917, 0., 0.]),
        np.array([0., 0., .25803]), np.array([-.13534, 0., 0.]))
@@ -306,7 +290,7 @@ def derivadas_articulares(joints):
     if not np.all(np.isfinite(joints)) or np.any(np.diff(joints[:, 4]) <= 0):
         raise ValueError("Dados não finitos ou vetor de tempo não crescente.")
     q, tempo = joints[:, :4].copy(), joints[:, 4]
-    # Os ângulos são limitados a [-pi/2, pi/2]. Não desenrolar além dos limites.
+    # Os ângulos são limitados a [-pi/2, pi/2].
     qd = np.gradient(q, tempo, axis=0, edge_order=2)
     qdd = np.gradient(qd, tempo, axis=0, edge_order=2)
     if not np.all(np.isfinite(qd)) or not np.all(np.isfinite(qdd)):
@@ -354,7 +338,6 @@ def dynamic_analysis(joints, L_num, exibir=True, pasta_saida=SAIDA):
             ax.set(title=titulo, xlabel="Tempo (s)", ylabel=un, xlim=(tempo[0],tempo[-1]))
             ax.grid(True, alpha=.3)
             if k == 0:
-                # Limites informados no texto, sem achatar as curvas com linhas distantes.
                 ax.text(.02,.97, f"Lim.: {Q_MIN[j]:.3g} a {Q_MAX[j]:.3g}",
                         transform=ax.transAxes, va="top", fontsize=8)
         fig.savefig(pasta_saida/f"junta_{j+1}.png", dpi=180)
@@ -459,7 +442,6 @@ def ler_numero(rotulo):
 
 # ==================== PROGRAMA PRINCIPAL ====================
 def main():
-    # Guarda a última trajetória calculada com sucesso nesta execução do programa.
     joints_trajetoria = None
     parametros_trajetoria = None
     while True:
@@ -504,8 +486,6 @@ def main():
                 visualizar_se_solicitado(q)
 
             elif opcao == "3":
-                # Invalida a trajetória anterior para não analisar dados antigos
-                # se uma nova tentativa de definição falhar.
                 joints_trajetoria = None
                 parametros_trajetoria = None
                 parametros = solicitar_trajetoria()
